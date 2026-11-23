@@ -1,10 +1,9 @@
+import re
+from pathlib import Path
 
-import streamlit as st
 import pandas as pd
 import plotly.express as px
-from pathlib import Path
-import re
-from google import genai
+import streamlit as st
 
 # ==================================================
 # PAGE CONFIGURATION
@@ -13,7 +12,7 @@ from google import genai
 st.set_page_config(
     page_title="Developer Inspection Dashboard",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
 )
 
 DATA_FILE = Path(__file__).parent / "final_checklist_v6.csv"
@@ -24,8 +23,33 @@ PRIORITY_COLORS = {
     "CRITICAL": "#D9534F",
     "HIGH": "#E58A36",
     "MEDIUM": "#D6B94C",
-    "LOW": "#479B78"
+    "LOW": "#479B78",
 }
+
+SENTIMENT_COLORS = {
+    "negative": "#D9534F",
+    "neutral": "#9AA0A6",
+    "positive": "#479B78",
+}
+
+REQUIRED_COLUMNS = [
+    "app_name",
+    "review",
+    "rating",
+    "predicted_sentiment",
+    "predicted_inconsistency",
+    "display_issue_category",
+    "inspection_priority",
+    "priority_score",
+    "inspection_reason",
+    "sentiment_confidence",
+    "issue_confidence",
+    "is_reliable",
+]
+
+# Categories where the issue classifier had very few training samples
+# (0% F1 in the evaluation). Suggestions for these need manual checking.
+WEAK_CATEGORIES = {"ui_design", "login_verification", "service_availability"}
 
 SUGGESTIONS = {
     "performance": (
@@ -63,7 +87,7 @@ SUGGESTIONS = {
     "other": (
         "Inspect the example reviews to identify the underlying problem "
         "before deciding on a corrective action."
-    )
+    ),
 }
 
 CATEGORY_NAMES = {
@@ -76,7 +100,7 @@ CATEGORY_NAMES = {
     "login_verification": "Login & Verification",
     "ui_design": "UI Design",
     "no_issue": "No Issue",
-    "other": "Other"
+    "other": "Other",
 }
 
 
@@ -93,8 +117,13 @@ def readable_category(category):
 
     return CATEGORY_NAMES.get(
         category.lower(),
-        category.replace("_", " ").title()
+        category.replace("_", " ").title(),
     )
+
+
+def category_key(category):
+    """'other (delivery)' -> 'other', 'ui_design' -> 'ui_design'."""
+    return str(category).lower().split(" (")[0]
 
 
 def normalize_flag(value):
@@ -104,792 +133,372 @@ def normalize_flag(value):
     if isinstance(value, (int, float)):
         return value != 0
 
-    return str(value).strip().lower() in [
-        "yes", "true", "1", "1.0"
-    ]
+    return str(value).strip().lower() in ["yes", "true", "1", "1.0"]
 
-# ==================================================
-# GEMINI AI RECOMMENDATION
-# ==================================================
 
-def redact_review(text):
-    """Remove common personal contact details from review examples."""
-    text = str(text)
+EMAIL_PATTERN = r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b"
+PHONE_PATTERN = r"(?<!\w)(?:\+?\d[\d\s-]{7,}\d)(?!\w)"
 
-    # Mask email addresses
-    text = re.sub(
-        r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b',
-        '[EMAIL]',
-        text
+
+def redact_series(series):
+    """Mask emails and phone-like numbers in review text."""
+    return (
+        series.fillna("")
+        .astype(str)
+        .str.replace(EMAIL_PATTERN, "[EMAIL]", regex=True)
+        .str.replace(PHONE_PATTERN, "[PHONE/NUMBER]", regex=True)
     )
 
-    # Mask phone-like numbers
-    text = re.sub(
-        r'(?<!\w)(?:\+?\d[\d\s-]{7,}\d)(?!\w)',
-        '[PHONE/NUMBER]',
-        text
-    )
 
-    return text[:500]
-
-
-def generate_ai_recommendations(prompt):
-    """Generate recommendations using Gemini with automatic retries."""
-
-    import time
-
-    api_key = st.secrets.get("GEMINI_API_KEY")
-
-    if not api_key:
-        raise ValueError("Gemini API key is missing from Streamlit Secrets.")
-
-    client = genai.Client(api_key=api_key)
-
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt
-            )
-
-            if not response.text:
-                raise ValueError("Gemini returned an empty response.")
-
-            return response.text
-
-        except Exception as error:
-            error_message = str(error)
-
-            if ("503" in error_message or "429" in error_message) and attempt < 2:
-                time.sleep(10 * (attempt + 1))
-            else:
-                raise RuntimeError(
-                    "Gemini is temporarily unavailable or its quota is exhausted. "
-                    "Please try again later. Your existing analysis is unchanged."
-                ) from error
-
-# ==================================================
-# LOAD DATA
-# ==================================================
-
-@st.cache_data
-def load_data():
-
-    df = pd.read_csv(DATA_FILE)
-
-    required_columns = [
-        "app_name",
-        "review",
-        "rating",
-        "predicted_sentiment",
-        "predicted_inconsistency",
-        "display_issue_category",
-        "inspection_priority",
-        "priority_score",
-        "inspection_reason",
-        "sentiment_confidence",
-        "issue_confidence",
-        "is_reliable"
-    ]
-
-    missing = [
-        column for column in required_columns
-        if column not in df.columns
-    ]
-
+def prepare_data(df):
+    """Validate columns and clean types. Works for the base file and uploads."""
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
-        raise ValueError(
-            f"Missing required columns: {missing}"
-        )
+        raise ValueError(f"Missing required columns: {missing}")
 
-    df["priority_score"] = pd.to_numeric(
-        df["priority_score"],
-        errors="coerce"
-    )
+    df = df.copy()
 
-    df["rating"] = pd.to_numeric(
-        df["rating"],
-        errors="coerce"
-    )
+    df["priority_score"] = pd.to_numeric(df["priority_score"], errors="coerce")
+    df["rating"] = pd.to_numeric(df["rating"], errors="coerce")
 
-    df["predicted_inconsistency"] = (
-        df["predicted_inconsistency"]
-        .apply(normalize_flag)
-    )
-
-    df["is_reliable"] = (
-        df["is_reliable"]
-        .apply(normalize_flag)
-    )
+    df["predicted_inconsistency"] = df["predicted_inconsistency"].apply(normalize_flag)
+    df["is_reliable"] = df["is_reliable"].apply(normalize_flag)
 
     df["inspection_priority"] = (
-        df["inspection_priority"]
-        .astype(str)
-        .str.upper()
-        .str.strip()
+        df["inspection_priority"].astype(str).str.upper().str.strip()
+    )
+
+    df["predicted_sentiment"] = (
+        df["predicted_sentiment"].fillna("Unknown").astype(str).str.lower().str.strip()
     )
 
     df["display_issue_category"] = (
-        df["display_issue_category"]
-        .fillna("Unknown")
-        .astype(str)
+        df["display_issue_category"].fillna("Unknown").astype(str)
     )
+
+    df["app_name"] = df["app_name"].astype(str).str.strip()
+
+    # Privacy: mask contact details everywhere (tables, search, downloads)
+    df["review"] = redact_series(df["review"])
 
     return df
 
 
-try:
-    data = load_data()
+@st.cache_data
+def load_base_data(file_modified_time):
+    """The modified time is part of the cache key, so replacing the CSV
+    file refreshes the dashboard automatically."""
+    return pd.read_csv(DATA_FILE)
 
-except Exception as error:
-    st.error(f"Unable to load dashboard data: {error}")
-    st.stop()
+
+def get_data():
+    base = load_base_data(DATA_FILE.stat().st_mtime)
+    extra = st.session_state.get("uploaded_data")
+
+    if extra is not None:
+        base = pd.concat([base, extra], ignore_index=True)
+        base = base.drop_duplicates(subset=["app_name", "review"], keep="last")
+
+    return prepare_data(base)
 
 
-# ==================================================
-# HEADER
-# ==================================================
-
-st.title("📊 Developer Inspection Dashboard")
-
-st.markdown(
-    "Understand user complaints, identify critical problems "
-    "and prioritize areas requiring developer attention."
-)
-
-st.caption(
-    "Mobile application review analysis | "
-    "Powered by the existing NLP pipeline"
-)
-
-st.divider()
+def top_issue_name(df):
+    issues = df[df["display_issue_category"].str.lower() != "no_issue"]
+    if issues.empty:
+        return "None"
+    return readable_category(issues["display_issue_category"].value_counts().idxmax())
 
 
 # ==================================================
-# APPLICATION SELECTION
+# SINGLE APP VIEW
 # ==================================================
 
-app_names = sorted(
-    data["app_name"].dropna().unique()
-)
+def render_app_view(app_data, selected_app):
+    total_reviews = len(app_data)
 
-selected_app = st.selectbox(
-    "Select Application",
-    app_names
-)
-
-app_data = data[
-    data["app_name"] == selected_app
-].copy()
-
-total_reviews = len(app_data)
-
-st.caption(
-    f"Analysis based on {total_reviews:,} available reviews "
-    f"for {selected_app}."
-)
-
-st.divider()
-
-
-# ==================================================
-# APPLICATION OVERVIEW
-# ==================================================
-
-st.subheader("Application Overview")
-
-priority_counts = (
-    app_data["inspection_priority"]
-    .value_counts()
-    .reindex(PRIORITY_ORDER, fill_value=0)
-)
-
-critical = int(priority_counts["CRITICAL"])
-high = int(priority_counts["HIGH"])
-medium = int(priority_counts["MEDIUM"])
-low = int(priority_counts["LOW"])
-
-inconsistent_count = int(
-    app_data["predicted_inconsistency"].sum()
-)
-
-inconsistency_rate = (
-    inconsistent_count / total_reviews * 100
-    if total_reviews else 0
-)
-
-metric_cols = st.columns(6)
-
-metric_values = [
-    ("Total Reviews", total_reviews),
-    ("Critical", critical),
-    ("High", high),
-    ("Medium", medium),
-    ("Low", low),
-    ("Inconsistent", f"{inconsistency_rate:.1f}%")
-]
-
-for col, (label, value) in zip(
-    metric_cols, metric_values
-):
-    col.metric(label, value)
-
-
-# ==================================================
-# CHARTS
-# ==================================================
-
-st.divider()
-
-st.subheader("Review Analysis")
-
-left, right = st.columns(2)
-
-with left:
-
-    st.markdown("**Inspection Priority Distribution**")
-
-    priority_chart = pd.DataFrame({
-        "Priority": PRIORITY_ORDER,
-        "Reviews": [
-            int(priority_counts[p])
-            for p in PRIORITY_ORDER
-        ]
-    })
-
-    fig_priority = px.bar(
-        priority_chart,
-        x="Priority",
-        y="Reviews",
-        color="Priority",
-        color_discrete_map=PRIORITY_COLORS,
-        category_orders={
-            "Priority": PRIORITY_ORDER
-        },
-        text="Reviews"
+    st.caption(
+        f"Analysis based on {total_reviews:,} available reviews for {selected_app}."
     )
 
-    fig_priority.update_layout(
-        showlegend=False,
-        xaxis_title="Priority Level",
-        yaxis_title="Number of Reviews",
-        margin=dict(t=25, b=20)
-    )
+    # ---------------- Overview cards ----------------
+    st.subheader("Application Overview")
 
-    st.plotly_chart(
-        fig_priority,
-        use_container_width=True
-    )
-
-
-with right:
-
-    st.markdown("**Sentiment Distribution**")
-
-    sentiment_counts = (
-        app_data["predicted_sentiment"]
-        .fillna("Unknown")
+    priority_counts = (
+        app_data["inspection_priority"]
         .value_counts()
-        .rename_axis("Sentiment")
-        .reset_index(name="Reviews")
+        .reindex(PRIORITY_ORDER, fill_value=0)
     )
 
-    fig_sentiment = px.pie(
-        sentiment_counts,
-        names="Sentiment",
-        values="Reviews",
-        hole=0.55,
-        color="Sentiment",
-        color_discrete_map={
-            "positive": "#1976D2",
-            "negative": "#75B8E8",
-            "neutral": "#E65B5B"
-        }
+    mismatch_count = int(app_data["predicted_inconsistency"].sum())
+    mismatch_rate = mismatch_count / total_reviews * 100 if total_reviews else 0
+
+    low_conf_count = int((~app_data["is_reliable"]).sum())
+    low_conf_rate = low_conf_count / total_reviews * 100 if total_reviews else 0
+
+    cards = [
+        ("Total Reviews", f"{total_reviews:,}"),
+        ("Critical", int(priority_counts["CRITICAL"])),
+        ("High", int(priority_counts["HIGH"])),
+        ("Medium", int(priority_counts["MEDIUM"])),
+        ("Low", int(priority_counts["LOW"])),
+        ("Possible Rating–Text Mismatch", f"{mismatch_rate:.1f}%"),
+        ("Low-Confidence Predictions", f"{low_conf_rate:.1f}%"),
+    ]
+
+    for col, (label, value) in zip(st.columns(len(cards)), cards):
+        col.metric(label, value)
+
+    st.caption(
+        "Rating–text mismatch is a rule-based flag and may include false alarms, "
+        "so treat it as a hint for manual checking. Low-confidence predictions "
+        "are reviews where the models were less certain."
     )
 
-    fig_sentiment.update_layout(
-        margin=dict(t=25, b=20)
+    # ---------------- Needs attention now ----------------
+    st.divider()
+    st.subheader("🚨 Needs Attention Now")
+
+    urgent = app_data[app_data["inspection_priority"] == "CRITICAL"]
+    urgent_label = "critical"
+
+    if urgent.empty:
+        urgent = app_data[app_data["inspection_priority"] == "HIGH"]
+        urgent_label = "high-priority"
+
+    urgent = urgent.sort_values("priority_score", ascending=False).head(10)
+
+    if urgent.empty:
+        st.success("No critical or high-priority reviews for this application.")
+    else:
+        st.caption(f"Top {len(urgent)} {urgent_label} reviews by priority score.")
+        urgent_view = urgent[
+            ["review", "rating", "display_issue_category", "inspection_reason"]
+        ].copy()
+        urgent_view["display_issue_category"] = urgent_view[
+            "display_issue_category"
+        ].apply(readable_category)
+        urgent_view = urgent_view.rename(
+            columns={
+                "review": "User Review",
+                "rating": "Rating",
+                "display_issue_category": "Issue",
+                "inspection_reason": "Why it is flagged",
+            }
+        )
+        st.dataframe(
+            urgent_view,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "User Review": st.column_config.TextColumn(width="large"),
+                "Why it is flagged": st.column_config.TextColumn(width="large"),
+            },
+        )
+
+    # ---------------- Charts ----------------
+    st.divider()
+    st.subheader("Review Analysis")
+
+    left, right = st.columns(2)
+
+    with left:
+        st.markdown("**Inspection Priority Distribution**")
+
+        priority_chart = pd.DataFrame(
+            {
+                "Priority": PRIORITY_ORDER,
+                "Reviews": [int(priority_counts[p]) for p in PRIORITY_ORDER],
+            }
+        )
+
+        fig_priority = px.bar(
+            priority_chart,
+            x="Priority",
+            y="Reviews",
+            color="Priority",
+            color_discrete_map=PRIORITY_COLORS,
+            category_orders={"Priority": PRIORITY_ORDER},
+            text="Reviews",
+        )
+        fig_priority.update_layout(
+            showlegend=False,
+            xaxis_title="Priority Level",
+            yaxis_title="Number of Reviews",
+            margin=dict(t=25, b=20),
+        )
+        st.plotly_chart(fig_priority, width="stretch")
+
+    with right:
+        st.markdown("**Sentiment Distribution**")
+
+        sentiment_counts = (
+            app_data["predicted_sentiment"]
+            .value_counts()
+            .rename_axis("Sentiment")
+            .reset_index(name="Reviews")
+        )
+
+        fig_sentiment = px.pie(
+            sentiment_counts,
+            names="Sentiment",
+            values="Reviews",
+            hole=0.55,
+            color="Sentiment",
+            color_discrete_map=SENTIMENT_COLORS,
+        )
+        fig_sentiment.update_layout(margin=dict(t=25, b=20))
+        st.plotly_chart(fig_sentiment, width="stretch")
+
+    # ---------------- Issue analysis ----------------
+    st.divider()
+    st.subheader("Most Reported Issues")
+
+    issue_data = app_data[
+        app_data["display_issue_category"].str.lower() != "no_issue"
+    ].copy()
+
+    if issue_data.empty:
+        st.info("No reported issues were found.")
+        return
+
+    issue_stats = (
+        issue_data.groupby("display_issue_category")
+        .agg(
+            Reviews=("review", "size"),
+            Urgent=(
+                "inspection_priority",
+                lambda s: int(s.isin(["CRITICAL", "HIGH"]).sum()),
+            ),
+        )
+        .reset_index()
+        .rename(columns={"display_issue_category": "Category"})
     )
 
-    st.plotly_chart(
-        fig_sentiment,
-        use_container_width=True
+    issue_stats["Display Category"] = issue_stats["Category"].apply(readable_category)
+    issue_stats["Percentage"] = (
+        issue_stats["Reviews"] / total_reviews * 100 if total_reviews else 0
     )
 
-
-# ==================================================
-# ISSUE ANALYSIS
-# ==================================================
-
-st.divider()
-
-st.subheader("Most Reported Issues")
-
-issue_data = app_data[
-    app_data["display_issue_category"].str.lower()
-    != "no_issue"
-].copy()
-
-issue_counts = (
-    issue_data["display_issue_category"]
-    .value_counts()
-    .head(10)
-    .reset_index()
-)
-
-issue_counts.columns = [
-    "Category",
-    "Reviews"
-]
-
-if not issue_counts.empty:
-
-    issue_counts["Display Category"] = (
-        issue_counts["Category"]
-        .apply(readable_category)
-    )
-
-    issue_counts["Percentage"] = (
-        issue_counts["Reviews"] / total_reviews * 100
-    )
+    chart_data = issue_stats.sort_values("Reviews", ascending=False).head(10)
 
     issue_chart = px.bar(
-        issue_counts.sort_values("Reviews"),
+        chart_data.sort_values("Reviews"),
         x="Reviews",
         y="Display Category",
         orientation="h",
-        text="Reviews"
+        text="Reviews",
     )
-
     issue_chart.update_layout(
         xaxis_title="Number of Reviews",
         yaxis_title="",
-        margin=dict(t=20, b=20)
+        margin=dict(t=20, b=20),
     )
+    st.plotly_chart(issue_chart, width="stretch")
 
-    st.plotly_chart(
-        issue_chart,
-        use_container_width=True
-    )
-
-    st.caption(
-        "Percentages in the improvement section are calculated "
-        "using the total reviews for the selected application."
-    )
-
-else:
-
-    st.info("No reported issues were found.")
-
-
-# ==================================================
-# SUGGESTED IMPROVEMENTS
-# ==================================================
-
-st.divider()
-
-st.subheader("Suggested Improvements")
-
-st.caption(
-    "Recommendations are rule-based and linked to the "
-    "most frequently reported issue categories."
-)
-
-if not issue_counts.empty:
-
-    for _, row in issue_counts.head(5).iterrows():
-
-        category = row["Category"]
-        display_name = readable_category(category)
-
-        count = int(row["Reviews"])
-
-        percentage = (
-            count / total_reviews * 100
-            if total_reviews else 0
-        )
-
-        category_key = category.lower().split(" (")[0]
-
-        suggestion = SUGGESTIONS.get(
-            category_key,
-            SUGGESTIONS["other"]
-        )
-
-        with st.expander(
-            f"{display_name} — {count} reviews ({percentage:.1f}%)"
-        ):
-
-            st.markdown("**Recommended action**")
-
-            st.write(suggestion)
-
-            examples = issue_data[
-                issue_data["display_issue_category"] == category
-            ]["review"].dropna().head(2)
-
-            st.markdown("**Example user complaints**")
-
-            if not examples.empty:
-
-                for example in examples:
-                    st.info(str(example))
-
-            else:
-                st.write("No example reviews available.")
-
-else:
-
-    st.info("No improvement suggestions are available.")
-
-if False:
-    # ==================================================
-    # AI-GENERATED IMPROVEMENT SUGGESTIONS
-    # ==================================================
-    
+    # ---------------- Suggestions ----------------
     st.divider()
-    
-    st.subheader("🤖 AI-Generated Improvement Suggestions")
-    
+    st.subheader("Suggested Improvements")
+
     st.caption(
-        "Gemini analyzes the selected application's review statistics "
-        "and representative complaints to generate recommendations."
+        "Recommendations are rule-based templates linked to issue categories. "
+        "Issues are ranked by the number of Critical and High reviews first, "
+        "then by total reviews. Percentages use all reviews of this app."
     )
-    
-    # Prepare evidence from the selected application
-    top_issues = issue_counts.head(5)
-    
-    ai_issue_evidence = []
-    
-    for _, row in top_issues.iterrows():
-    
+
+    ranked = issue_stats.sort_values(
+        ["Urgent", "Reviews"], ascending=False
+    ).head(5)
+
+    for _, row in ranked.iterrows():
         category = row["Category"]
-    
-        examples = issue_data[
-            issue_data["display_issue_category"] == category
-        ].sort_values(
-            "priority_score",
-            ascending=False
-        )["review"].dropna().head(2)
-    
-        ai_issue_evidence.append({
-            "issue": readable_category(category),
-            "review_count": int(row["Reviews"]),
-            "percentage_of_app_reviews": round(
-                int(row["Reviews"]) / total_reviews * 100, 2
-            ) if total_reviews else 0,
-            "representative_reviews": [
-                redact_review(review) for review in examples
-            ]
-        })
-    
-    ai_evidence = {
-        "application": selected_app,
-        "total_reviews": total_reviews,
-        "priority_distribution": {
-            priority: int(priority_counts[priority])
-            for priority in PRIORITY_ORDER
-        },
-        "inconsistent_reviews": inconsistent_count,
-        "sentiment_distribution": {
-            str(key): int(value)
-            for key, value in app_data[
-                "predicted_sentiment"
-            ].value_counts().items()
-        },
-        "top_issues": ai_issue_evidence
-    }
-    
-    col_ai1, col_ai2 = st.columns(2)
-    
-    with col_ai1:
-    
-        if st.button(
-            "Generate App Improvement Plan",
-            use_container_width=True
-        ):
-    
-            prompt = f"""
-    You are an experienced mobile application improvement analyst.
-    
-    Analyze the following real review-analysis evidence.
-    
-    EVIDENCE:
-    {ai_evidence}
-    
-    Create an overall improvement plan for this application.
-    
-    Include:
-    1. Main problems supported by the data.
-    2. Three to five prioritized improvement actions.
-    3. Why each action matters, using the supplied evidence.
-    4. Practical steps developers can investigate.
-    5. A short concluding recommendation.
-    
-    Rules:
-    - Use only the supplied evidence.
-    - Do not invent technical root causes or statistics.
-    - Clearly distinguish observed evidence from possible explanations.
-    - Treat recommendations as suggestions for developer investigation.
-    - Do not change or reinterpret the original NLP predictions.
-    """
-    
-            with st.spinner("Gemini is analyzing the application..."):
-    
-                try:
-                    result = generate_ai_recommendations(prompt)
-    
-                    st.session_state[
-                        f"ai_app_plan_{selected_app}"
-                    ] = result
-    
-                except Exception as error:
-    
-                    st.error(f"AI generation failed: {error}")
-    
-        app_plan = st.session_state.get(
-            f"ai_app_plan_{selected_app}"
-        )
-    
-        if app_plan:
-            st.markdown("### AI App Improvement Plan")
-            st.markdown(app_plan)
-    
-    
-    with col_ai2:
-    
-        if st.button(
-            "Generate Issue Recommendations",
-            use_container_width=True
-        ):
-    
-            prompt = f"""
-    You are a mobile application issue-analysis expert.
-    
-    Analyze these issue categories and representative user complaints.
-    
-    APPLICATION: {selected_app}
-    
-    ISSUE EVIDENCE:
-    {ai_issue_evidence}
-    
-    For each supplied issue category:
-    1. Explain the problem indicated by the reviews.
-    2. Suggest two or three specific actions developers can investigate.
-    3. Explain which review evidence supports those actions.
-    
-    Rules:
-    - Cover only the supplied issue categories.
-    - Use actual evidence from the supplied reviews.
-    - Do not invent technical causes or facts.
-    - Label uncertain explanations as possibilities.
-    - Do not change the original issue classifications.
-    """
-    
-            with st.spinner("Gemini is analyzing the reported issues..."):
-    
-                try:
-                    result = generate_ai_recommendations(prompt)
-    
-                    st.session_state[
-                        f"ai_issue_plan_{selected_app}"
-                    ] = result
-    
-                except Exception as error:
-    
-                    st.error(f"AI generation failed: {error}")
-    
-        issue_plan = st.session_state.get(
-            f"ai_issue_plan_{selected_app}"
-        )
-    
-        if issue_plan:
-            st.markdown("### AI Issue Recommendations")
-            st.markdown(issue_plan)
+        key = category_key(category)
+        count = int(row["Reviews"])
+        urgent_count = int(row["Urgent"])
+        percentage = row["Percentage"]
 
-
-# ==================================================
-# PRIORITY INSPECTION
-# ==================================================
-
-st.divider()
-
-st.subheader("Priority Inspection")
-
-st.markdown(
-    "Focus on reviews requiring immediate or further developer attention."
-)
-
-priority_tabs = st.tabs(PRIORITY_ORDER)
-
-for tab, priority in zip(
-    priority_tabs, PRIORITY_ORDER
-):
-
-    with tab:
-
-        priority_data = app_data[
-            app_data["inspection_priority"] == priority
-        ].copy()
-
-        priority_data = priority_data.sort_values(
-            "priority_score",
-            ascending=False
+        title = (
+            f"{readable_category(category)} — {count} reviews "
+            f"({percentage:.1f}%), {urgent_count} critical/high"
         )
 
-        st.metric(
-            f"{priority.title()} Reviews",
-            len(priority_data)
-        )
+        with st.expander(title):
+            st.markdown("**Recommended action**")
+            st.write(SUGGESTIONS.get(key, SUGGESTIONS["other"]))
 
-        if not priority_data.empty:
+            if key in WEAK_CATEGORIES:
+                st.warning(
+                    "The issue classifier had limited training data for this "
+                    "category, so please verify these reviews manually before acting."
+                )
 
-            preview_columns = [
-                "review",
-                "rating",
-                "display_issue_category",
-                "predicted_sentiment",
-                "priority_score",
-                "inspection_reason",
-                "predicted_inconsistency",
-                "is_reliable"
-            ]
-
-            st.dataframe(
-                priority_data[preview_columns],
-                use_container_width=True,
-                hide_index=True,
-                height=400,
-                column_config={
-                    "review": st.column_config.TextColumn(
-                        "User Review",
-                        width="large"
-                    ),
-                    "inspection_reason": st.column_config.TextColumn(
-                        "Priority Explanation",
-                        width="large"
-                    ),
-                    "priority_score": st.column_config.NumberColumn(
-                        "Priority Score",
-                        format="%.4f"
-                    ),
-                    "predicted_inconsistency": st.column_config.CheckboxColumn(
-                        "Inconsistent"
-                    ),
-                    "is_reliable": st.column_config.CheckboxColumn(
-                        "Reliable Prediction"
-                    )
-                }
+            examples = (
+                issue_data[issue_data["display_issue_category"] == category]
+                .sort_values("priority_score", ascending=False)["review"]
+                .head(2)
             )
 
-        else:
-
-            st.info(
-                f"No {priority.lower()} priority reviews "
-                "for this application."
-            )
+            st.markdown("**Example user complaints (highest priority first)**")
+            for example in examples:
+                st.info(str(example)[:500])
 
 
 # ==================================================
 # REVIEW EXPLORER
 # ==================================================
 
-st.divider()
-
-st.subheader("Review Explorer")
-
-st.caption(
-    "Search and filter the complete review collection "
-    "for the selected application."
-)
-
-filter_col1, filter_col2 = st.columns(2)
-
-with filter_col1:
-
-    selected_priorities = st.multiselect(
-        "Priority",
-        PRIORITY_ORDER,
-        default=PRIORITY_ORDER
+def render_explorer(app_data, selected_app):
+    st.subheader("Review Explorer")
+    st.caption(
+        "Search and filter all reviews of the selected application. "
+        "By default only Critical and High reviews are shown."
     )
 
-with filter_col2:
+    col1, col2 = st.columns(2)
 
-    available_categories = sorted(
-        app_data["display_issue_category"].unique()
-    )
-
-    selected_categories = st.multiselect(
-        "Issue Category",
-        available_categories
-    )
-
-search_text = st.text_input(
-    "Search review text",
-    placeholder="Enter a word or phrase..."
-)
-
-reliable_filter = st.selectbox(
-    "Prediction reliability",
-    [
-        "All predictions",
-        "Reliable only",
-        "Needs additional attention"
-    ]
-)
-
-filtered = app_data.copy()
-
-filtered = filtered[
-    filtered["inspection_priority"].isin(
-        selected_priorities
-    )
-]
-
-if selected_categories:
-
-    filtered = filtered[
-        filtered["display_issue_category"].isin(
-            selected_categories
+    with col1:
+        selected_priorities = st.multiselect(
+            "Priority", PRIORITY_ORDER, default=["CRITICAL", "HIGH"]
         )
-    ]
 
-if search_text:
+    with col2:
+        available_categories = sorted(app_data["display_issue_category"].unique())
+        selected_categories = st.multiselect("Issue Category", available_categories)
 
-    filtered = filtered[
-        filtered["review"]
-        .fillna("")
-        .str.contains(
-            search_text,
-            case=False,
-            na=False
-        )
-    ]
+    search_text = st.text_input(
+        "Search review text", placeholder="Enter a word or phrase..."
+    )
 
-if reliable_filter == "Reliable only":
+    reliable_filter = st.selectbox(
+        "Prediction reliability",
+        ["All predictions", "Reliable only", "Needs additional attention"],
+    )
 
-    filtered = filtered[
-        filtered["is_reliable"] == True
-    ]
+    filtered = app_data[app_data["inspection_priority"].isin(selected_priorities)]
 
-elif reliable_filter == "Needs additional attention":
+    if selected_categories:
+        filtered = filtered[filtered["display_issue_category"].isin(selected_categories)]
 
-    filtered = filtered[
-        filtered["is_reliable"] == False
-    ]
+    if search_text:
+        filtered = filtered[
+            filtered["review"].str.contains(
+                search_text, case=False, na=False, regex=False
+            )
+        ]
 
-filtered = filtered.sort_values(
-    "priority_score",
-    ascending=False
-)
+    if reliable_filter == "Reliable only":
+        filtered = filtered[filtered["is_reliable"]]
+    elif reliable_filter == "Needs additional attention":
+        filtered = filtered[~filtered["is_reliable"]]
 
-st.caption(
-    f"Showing {len(filtered):,} matching reviews"
-)
+    filtered = filtered.sort_values("priority_score", ascending=False)
 
-if not filtered.empty:
+    st.caption(f"Showing {len(filtered):,} matching reviews")
 
-    explorer_data = filtered[
+    if filtered.empty:
+        st.info("No reviews match the selected filters.")
+        return
+
+    view = filtered[
         [
             "review",
             "rating",
@@ -899,16 +508,15 @@ if not filtered.empty:
             "priority_score",
             "predicted_inconsistency",
             "is_reliable",
-            "inspection_reason"
+            "inspection_reason",
         ]
     ].copy()
 
-    explorer_data["display_issue_category"] = (
-        explorer_data["display_issue_category"]
-        .apply(readable_category)
+    view["display_issue_category"] = view["display_issue_category"].apply(
+        readable_category
     )
 
-    explorer_data = explorer_data.rename(
+    view = view.rename(
         columns={
             "review": "User Review",
             "rating": "Rating",
@@ -916,85 +524,169 @@ if not filtered.empty:
             "display_issue_category": "Issue Category",
             "inspection_priority": "Priority",
             "priority_score": "Priority Score",
-            "predicted_inconsistency": "Inconsistent",
+            "predicted_inconsistency": "Possible Mismatch",
             "is_reliable": "Reliable Prediction",
-            "inspection_reason": "Priority Explanation"
+            "inspection_reason": "Priority Explanation",
         }
     )
 
     st.dataframe(
-        explorer_data,
-        use_container_width=True,
+        view,
+        width="stretch",
         hide_index=True,
         height=450,
         column_config={
-            "User Review": st.column_config.TextColumn(
-                width="large"
-            ),
-            "Priority Explanation": st.column_config.TextColumn(
-                width="large"
-            ),
-            "Priority Score": st.column_config.NumberColumn(
-                format="%.4f"
-            ),
-            "Inconsistent": st.column_config.CheckboxColumn(),
-            "Reliable Prediction": st.column_config.CheckboxColumn()
-        }
+            "User Review": st.column_config.TextColumn(width="large"),
+            "Priority Explanation": st.column_config.TextColumn(width="large"),
+            "Priority Score": st.column_config.NumberColumn(format="%.4f"),
+            "Possible Mismatch": st.column_config.CheckboxColumn(),
+            "Reliable Prediction": st.column_config.CheckboxColumn(),
+        },
     )
-
-    download_data = filtered.copy()
-
-    download_data["display_issue_category"] = (
-        download_data["display_issue_category"]
-        .apply(readable_category)
-    )
-
-    csv_file = download_data.to_csv(
-        index=False
-    ).encode("utf-8-sig")
 
     st.download_button(
         "⬇️ Download Filtered Reviews",
-        data=csv_file,
+        data=view.to_csv(index=False).encode("utf-8-sig"),
         file_name=f"{selected_app}_inspection_reviews.csv",
-        mime="text/csv"
+        mime="text/csv",
     )
-
-else:
-
-    st.info("No reviews match the selected filters.")
 
 
 # ==================================================
-# DASHBOARD INFORMATION
+# ALL APPS COMPARISON
 # ==================================================
 
-st.divider()
-
-with st.expander("About This Dashboard"):
-
-    st.write(
-        "This dashboard presents the outputs of the existing "
-        "NLP pipeline, including sentiment classification, "
-        "issue categorization, inconsistency detection and "
-        "developer inspection prioritization."
+def render_comparison(data):
+    st.subheader("All Applications at a Glance")
+    st.caption(
+        "One row per application. Sort by any column to find the apps "
+        "that need the most attention."
     )
 
-    st.write(
-    "The dashboard currently provides rule-based improvement "
-    "recommendations based on identified issue categories and "
-    "user feedback. AI-generated recommendations are considered "
-    "a potential future enhancement."
+    rows = []
+    for app, group in data.groupby("app_name"):
+        total = len(group)
+        critical = int((group["inspection_priority"] == "CRITICAL").sum())
+        high = int((group["inspection_priority"] == "HIGH").sum())
+        rows.append(
+            {
+                "Application": app,
+                "Reviews": total,
+                "Critical": critical,
+                "High": high,
+                "Critical + High (%)": (critical + high) / total * 100,
+                "Possible Mismatch (%)": group["predicted_inconsistency"].mean() * 100,
+                "Low-Confidence (%)": (~group["is_reliable"]).mean() * 100,
+                "Top Issue": top_issue_name(group),
+            }
+        )
+
+    comparison = pd.DataFrame(rows).sort_values("Critical + High (%)", ascending=False)
+
+    st.dataframe(
+        comparison,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "Critical + High (%)": st.column_config.NumberColumn(format="%.1f"),
+            "Possible Mismatch (%)": st.column_config.NumberColumn(format="%.1f"),
+            "Low-Confidence (%)": st.column_config.NumberColumn(format="%.1f"),
+        },
     )
 
-    st.write(
-        f"Application: {selected_app}"
+    chart = px.bar(
+        comparison.sort_values("Critical + High (%)"),
+        x="Critical + High (%)",
+        y="Application",
+        orientation="h",
+        text=comparison.sort_values("Critical + High (%)")["Critical + High (%)"].round(1),
+    )
+    chart.update_layout(
+        xaxis_title="Share of Critical + High reviews (%)",
+        yaxis_title="",
+        margin=dict(t=20, b=20),
+    )
+    st.plotly_chart(chart, width="stretch")
+
+
+# ==================================================
+# SIDEBAR: UPLOAD OF NEW REVIEWS
+# ==================================================
+
+def render_upload_section():
+    st.sidebar.divider()
+    st.sidebar.markdown("**Add new reviews**")
+    st.sidebar.caption(
+        "Upload a CSV that was already scored by the pipeline, with the same "
+        "columns as final_checklist_v6.csv. New rows are added to the "
+        "existing data for this session only."
     )
 
-    st.write(
-        f"Reviews analyzed: {total_reviews:,}"
-    )
+    uploaded = st.sidebar.file_uploader("Scored reviews CSV", type="csv")
 
+    if uploaded is not None:
+        try:
+            new_df = pd.read_csv(uploaded)
+            prepare_data(new_df)  # validation only
+            st.session_state["uploaded_data"] = new_df
+            st.sidebar.success(f"Added {len(new_df):,} rows.")
+        except Exception as error:
+            st.sidebar.error(f"Could not use this file: {error}")
+
+    if st.session_state.get("uploaded_data") is not None:
+        if st.sidebar.button("Remove uploaded data"):
+            del st.session_state["uploaded_data"]
+            st.rerun()
+
+
+# ==================================================
+# MAIN
+# ==================================================
+
+try:
+    data = get_data()
+except Exception as error:
+    st.error(f"Unable to load dashboard data: {error}")
+    st.stop()
+
+st.title("📊 Developer Inspection Dashboard")
+st.markdown(
+    "Understand user complaints, identify critical problems and prioritize "
+    "areas requiring developer attention."
+)
+st.caption("Mobile application review analysis | Powered by the existing NLP pipeline")
+
+st.sidebar.header("Application")
+app_names = sorted(data["app_name"].dropna().unique())
+selected_app = st.sidebar.selectbox("Select application", app_names)
+
+render_upload_section()
+
+st.sidebar.divider()
+with st.sidebar.expander("About this dashboard"):
     st.write(
-        "Dataset: final_checklist_v6.csv"
+        "This dashboard presents the outputs of the NLP pipeline: sentiment "
+        "classification, issue categorization, rating–text mismatch "
+        "detection and developer inspection prioritization."
     )
+    st.write(
+        "Improvement suggestions are rule-based templates linked to issue "
+        "categories. They are starting points for investigation, not "
+        "confirmed root causes."
+    )
+    st.write(f"Dataset: {DATA_FILE.name} ({len(data):,} reviews, {len(app_names)} apps)")
+
+app_data = data[data["app_name"] == selected_app].copy()
+
+tab_app, tab_explorer, tab_all = st.tabs(
+    ["App Dashboard", "Review Explorer", "All Apps Comparison"]
+)
+
+with tab_app:
+    render_app_view(app_data, selected_app)
+
+with tab_explorer:
+    render_explorer(app_data, selected_app)
+
+with tab_all:
+    render_comparison(data)
