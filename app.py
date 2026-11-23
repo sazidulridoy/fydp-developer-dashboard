@@ -542,170 +542,170 @@ else:
 
     st.info("No improvement suggestions are available.")
 
-
-# ==================================================
-# AI-GENERATED IMPROVEMENT SUGGESTIONS
-# ==================================================
-
-st.divider()
-
-st.subheader("🤖 AI-Generated Improvement Suggestions")
-
-st.caption(
-    "Gemini analyzes the selected application's review statistics "
-    "and representative complaints to generate recommendations."
-)
-
-# Prepare evidence from the selected application
-top_issues = issue_counts.head(5)
-
-ai_issue_evidence = []
-
-for _, row in top_issues.iterrows():
-
-    category = row["Category"]
-
-    examples = issue_data[
-        issue_data["display_issue_category"] == category
-    ].sort_values(
-        "priority_score",
-        ascending=False
-    )["review"].dropna().head(2)
-
-    ai_issue_evidence.append({
-        "issue": readable_category(category),
-        "review_count": int(row["Reviews"]),
-        "percentage_of_app_reviews": round(
-            int(row["Reviews"]) / total_reviews * 100, 2
-        ) if total_reviews else 0,
-        "representative_reviews": [
-            redact_review(review) for review in examples
-        ]
-    })
-
-ai_evidence = {
-    "application": selected_app,
-    "total_reviews": total_reviews,
-    "priority_distribution": {
-        priority: int(priority_counts[priority])
-        for priority in PRIORITY_ORDER
-    },
-    "inconsistent_reviews": inconsistent_count,
-    "sentiment_distribution": {
-        str(key): int(value)
-        for key, value in app_data[
-            "predicted_sentiment"
-        ].value_counts().items()
-    },
-    "top_issues": ai_issue_evidence
-}
-
-col_ai1, col_ai2 = st.columns(2)
-
-with col_ai1:
-
-    if st.button(
-        "Generate App Improvement Plan",
-        use_container_width=True
-    ):
-
-        prompt = f"""
-You are an experienced mobile application improvement analyst.
-
-Analyze the following real review-analysis evidence.
-
-EVIDENCE:
-{ai_evidence}
-
-Create an overall improvement plan for this application.
-
-Include:
-1. Main problems supported by the data.
-2. Three to five prioritized improvement actions.
-3. Why each action matters, using the supplied evidence.
-4. Practical steps developers can investigate.
-5. A short concluding recommendation.
-
-Rules:
-- Use only the supplied evidence.
-- Do not invent technical root causes or statistics.
-- Clearly distinguish observed evidence from possible explanations.
-- Treat recommendations as suggestions for developer investigation.
-- Do not change or reinterpret the original NLP predictions.
-"""
-
-        with st.spinner("Gemini is analyzing the application..."):
-
-            try:
-                result = generate_ai_recommendations(prompt)
-
-                st.session_state[
-                    f"ai_app_plan_{selected_app}"
-                ] = result
-
-            except Exception as error:
-
-                st.error(f"AI generation failed: {error}")
-
-    app_plan = st.session_state.get(
-        f"ai_app_plan_{selected_app}"
+if False:
+    # ==================================================
+    # AI-GENERATED IMPROVEMENT SUGGESTIONS
+    # ==================================================
+    
+    st.divider()
+    
+    st.subheader("🤖 AI-Generated Improvement Suggestions")
+    
+    st.caption(
+        "Gemini analyzes the selected application's review statistics "
+        "and representative complaints to generate recommendations."
     )
-
-    if app_plan:
-        st.markdown("### AI App Improvement Plan")
-        st.markdown(app_plan)
-
-
-with col_ai2:
-
-    if st.button(
-        "Generate Issue Recommendations",
-        use_container_width=True
-    ):
-
-        prompt = f"""
-You are a mobile application issue-analysis expert.
-
-Analyze these issue categories and representative user complaints.
-
-APPLICATION: {selected_app}
-
-ISSUE EVIDENCE:
-{ai_issue_evidence}
-
-For each supplied issue category:
-1. Explain the problem indicated by the reviews.
-2. Suggest two or three specific actions developers can investigate.
-3. Explain which review evidence supports those actions.
-
-Rules:
-- Cover only the supplied issue categories.
-- Use actual evidence from the supplied reviews.
-- Do not invent technical causes or facts.
-- Label uncertain explanations as possibilities.
-- Do not change the original issue classifications.
-"""
-
-        with st.spinner("Gemini is analyzing the reported issues..."):
-
-            try:
-                result = generate_ai_recommendations(prompt)
-
-                st.session_state[
-                    f"ai_issue_plan_{selected_app}"
-                ] = result
-
-            except Exception as error:
-
-                st.error(f"AI generation failed: {error}")
-
-    issue_plan = st.session_state.get(
-        f"ai_issue_plan_{selected_app}"
-    )
-
-    if issue_plan:
-        st.markdown("### AI Issue Recommendations")
-        st.markdown(issue_plan)
+    
+    # Prepare evidence from the selected application
+    top_issues = issue_counts.head(5)
+    
+    ai_issue_evidence = []
+    
+    for _, row in top_issues.iterrows():
+    
+        category = row["Category"]
+    
+        examples = issue_data[
+            issue_data["display_issue_category"] == category
+        ].sort_values(
+            "priority_score",
+            ascending=False
+        )["review"].dropna().head(2)
+    
+        ai_issue_evidence.append({
+            "issue": readable_category(category),
+            "review_count": int(row["Reviews"]),
+            "percentage_of_app_reviews": round(
+                int(row["Reviews"]) / total_reviews * 100, 2
+            ) if total_reviews else 0,
+            "representative_reviews": [
+                redact_review(review) for review in examples
+            ]
+        })
+    
+    ai_evidence = {
+        "application": selected_app,
+        "total_reviews": total_reviews,
+        "priority_distribution": {
+            priority: int(priority_counts[priority])
+            for priority in PRIORITY_ORDER
+        },
+        "inconsistent_reviews": inconsistent_count,
+        "sentiment_distribution": {
+            str(key): int(value)
+            for key, value in app_data[
+                "predicted_sentiment"
+            ].value_counts().items()
+        },
+        "top_issues": ai_issue_evidence
+    }
+    
+    col_ai1, col_ai2 = st.columns(2)
+    
+    with col_ai1:
+    
+        if st.button(
+            "Generate App Improvement Plan",
+            use_container_width=True
+        ):
+    
+            prompt = f"""
+    You are an experienced mobile application improvement analyst.
+    
+    Analyze the following real review-analysis evidence.
+    
+    EVIDENCE:
+    {ai_evidence}
+    
+    Create an overall improvement plan for this application.
+    
+    Include:
+    1. Main problems supported by the data.
+    2. Three to five prioritized improvement actions.
+    3. Why each action matters, using the supplied evidence.
+    4. Practical steps developers can investigate.
+    5. A short concluding recommendation.
+    
+    Rules:
+    - Use only the supplied evidence.
+    - Do not invent technical root causes or statistics.
+    - Clearly distinguish observed evidence from possible explanations.
+    - Treat recommendations as suggestions for developer investigation.
+    - Do not change or reinterpret the original NLP predictions.
+    """
+    
+            with st.spinner("Gemini is analyzing the application..."):
+    
+                try:
+                    result = generate_ai_recommendations(prompt)
+    
+                    st.session_state[
+                        f"ai_app_plan_{selected_app}"
+                    ] = result
+    
+                except Exception as error:
+    
+                    st.error(f"AI generation failed: {error}")
+    
+        app_plan = st.session_state.get(
+            f"ai_app_plan_{selected_app}"
+        )
+    
+        if app_plan:
+            st.markdown("### AI App Improvement Plan")
+            st.markdown(app_plan)
+    
+    
+    with col_ai2:
+    
+        if st.button(
+            "Generate Issue Recommendations",
+            use_container_width=True
+        ):
+    
+            prompt = f"""
+    You are a mobile application issue-analysis expert.
+    
+    Analyze these issue categories and representative user complaints.
+    
+    APPLICATION: {selected_app}
+    
+    ISSUE EVIDENCE:
+    {ai_issue_evidence}
+    
+    For each supplied issue category:
+    1. Explain the problem indicated by the reviews.
+    2. Suggest two or three specific actions developers can investigate.
+    3. Explain which review evidence supports those actions.
+    
+    Rules:
+    - Cover only the supplied issue categories.
+    - Use actual evidence from the supplied reviews.
+    - Do not invent technical causes or facts.
+    - Label uncertain explanations as possibilities.
+    - Do not change the original issue classifications.
+    """
+    
+            with st.spinner("Gemini is analyzing the reported issues..."):
+    
+                try:
+                    result = generate_ai_recommendations(prompt)
+    
+                    st.session_state[
+                        f"ai_issue_plan_{selected_app}"
+                    ] = result
+    
+                except Exception as error:
+    
+                    st.error(f"AI generation failed: {error}")
+    
+        issue_plan = st.session_state.get(
+            f"ai_issue_plan_{selected_app}"
+        )
+    
+        if issue_plan:
+            st.markdown("### AI Issue Recommendations")
+            st.markdown(issue_plan)
 
 
 # ==================================================
