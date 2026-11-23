@@ -134,26 +134,39 @@ def redact_review(text):
 
 
 def generate_ai_recommendations(prompt):
-    """Generate evidence-based recommendations using Gemini."""
+    """Generate recommendations using Gemini with automatic retries."""
+
+    import time
 
     api_key = st.secrets.get("GEMINI_API_KEY")
 
     if not api_key:
-        raise ValueError(
-            "Gemini API key is missing from Streamlit Secrets."
-        )
+        raise ValueError("Gemini API key is missing from Streamlit Secrets.")
 
     client = genai.Client(api_key=api_key)
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt
-    )
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt
+            )
 
-    if not response.text:
-        raise ValueError("Gemini returned an empty response.")
+            if not response.text:
+                raise ValueError("Gemini returned an empty response.")
 
-    return response.text
+            return response.text
+
+        except Exception as error:
+            error_message = str(error)
+
+            if ("503" in error_message or "429" in error_message) and attempt < 2:
+                time.sleep(10 * (attempt + 1))
+            else:
+                raise RuntimeError(
+                    "Gemini is temporarily unavailable or its quota is exhausted. "
+                    "Please try again later. Your existing analysis is unchanged."
+                ) from error
 
 # ==================================================
 # LOAD DATA
