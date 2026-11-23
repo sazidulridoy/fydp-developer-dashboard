@@ -3,6 +3,8 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from pathlib import Path
+import re
+from google import genai
 
 # ==================================================
 # PAGE CONFIGURATION
@@ -106,6 +108,52 @@ def normalize_flag(value):
         "yes", "true", "1", "1.0"
     ]
 
+# ==================================================
+# GEMINI AI RECOMMENDATION
+# ==================================================
+
+def redact_review(text):
+    """Remove common personal contact details from review examples."""
+    text = str(text)
+
+    # Mask email addresses
+    text = re.sub(
+        r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b',
+        '[EMAIL]',
+        text
+    )
+
+    # Mask phone-like numbers
+    text = re.sub(
+        r'(?<!\w)(?:\+?\d[\d\s-]{7,}\d)(?!\w)',
+        '[PHONE/NUMBER]',
+        text
+    )
+
+    return text[:500]
+
+
+def generate_ai_recommendations(prompt):
+    """Generate evidence-based recommendations using Gemini."""
+
+    api_key = st.secrets.get("GEMINI_API_KEY")
+
+    if not api_key:
+        raise ValueError(
+            "Gemini API key is missing from Streamlit Secrets."
+        )
+
+    client = genai.Client(api_key=api_key)
+
+    response = client.models.generate_content(
+        model="gemini-3.8-flash",
+        contents=prompt
+    )
+
+    if not response.text:
+        raise ValueError("Gemini returned an empty response.")
+
+    return response.text
 
 # ==================================================
 # LOAD DATA
