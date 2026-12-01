@@ -32,7 +32,7 @@ SENTIMENT_COLORS = {
     "positive": "#2FA37A",
 }
 
-ACCENT = "#4F46E5"
+ACCENT = "#0F766E"
 
 REQUIRED_COLUMNS = [
     "app_name",
@@ -134,12 +134,12 @@ header[data-testid="stHeader"] { background: transparent; }
 
 /* ---------- Hero ---------- */
 .hero {
-    background: linear-gradient(120deg, #4338CA 0%, #6366F1 45%, #8B5CF6 100%);
+    background: linear-gradient(120deg, #0B5F59 0%, #0F8A7E 55%, #19B5A3 100%);
     border-radius: 20px;
     padding: 2rem 2.4rem;
     margin-bottom: 1.4rem;
     color: #fff;
-    box-shadow: 0 12px 30px rgba(79, 70, 229, 0.28);
+    box-shadow: 0 12px 30px rgba(15, 118, 110, 0.28);
     position: relative;
     overflow: hidden;
 }
@@ -180,7 +180,7 @@ div[data-testid="stHeading"] h3 {
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--text);
-    border-left: 5px solid #4F46E5;
+    border-left: 5px solid var(--accent);
     padding-left: .7rem;
     margin-top: .2rem;
 }
@@ -226,29 +226,39 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 }
 
 /* ---------- Tabs ---------- */
-.stTabs [data-baseweb="tab-list"] {
-    gap: 6px;
-    background: var(--card);
-    padding: 6px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    box-shadow: 0 2px 8px rgba(31, 37, 68, 0.04);
+div[data-baseweb="tab-list"] {
+    gap: .4rem !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
 }
-.stTabs [data-baseweb="tab"] {
-    height: 44px;
-    padding: 0 1.3rem;
-    border-radius: 10px;
-    font-weight: 600;
-    color: var(--muted);
-    background: transparent;
+button[data-baseweb="tab"] {
+    height: 48px !important;
+    padding: 0 1.3rem !important;
+    border-radius: 10px 10px 0 0 !important;
+    background: transparent !important;
+    color: var(--muted) !important;
 }
-.stTabs [aria-selected="true"] {
-    background: linear-gradient(120deg, #4F46E5, #7C5CF0);
-    color: #fff !important;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+button[data-baseweb="tab"] p {
+    font-size: 1rem !important;
+    font-weight: 600 !important;
 }
-.stTabs [data-baseweb="tab-highlight"],
-.stTabs [data-baseweb="tab-border"] { display: none; }
+button[data-baseweb="tab"]:hover {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    box-shadow: none !important;
+}
+div[data-baseweb="tab-highlight"] {
+    background-color: var(--accent) !important;
+    height: 3px !important;
+    border-radius: 3px;
+}
+div[data-baseweb="tab-border"] { background-color: var(--border) !important; }
 
 /* ---------- Sidebar ---------- */
 section[data-testid="stSidebar"] {
@@ -296,10 +306,10 @@ div[data-testid="stAlert"] {
     transition: all .15s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover {
-    border-color: #4F46E5;
-    color: #4F46E5;
+    border-color: var(--accent);
+    color: var(--accent);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.18);
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.18);
 }
 
 /* ---------- Captions & dividers ---------- */
@@ -311,14 +321,16 @@ hr { border-color: var(--border) !important; margin: 1.6rem 0 !important; }
 
 PALETTES = {
     "light": {
-        "bg": "#F6F7FB", "bg2": "#EEF1F9", "card": "#FFFFFF", "border": "#E8EBF4",
-        "text": "#1F2544", "muted": "#6B7285", "side1": "#FFFFFF", "side2": "#F1F3FC",
-        "side-title": "#3730A3", "grid": "#EDF0F8", "chart-font": "#394058",
+        "bg": "#F4F7F7", "bg2": "#EBF1F1", "card": "#FFFFFF", "border": "#E1E8E8",
+        "text": "#1B2B2A", "muted": "#64757A", "side1": "#FFFFFF", "side2": "#EEF5F4",
+        "side-title": "#0F766E", "grid": "#EAF0F0", "chart-font": "#3A4D4D",
+        "accent": "#0F766E", "accent-soft": "#E1F3F0",
     },
     "dark": {
-        "bg": "#0F1220", "bg2": "#141831", "card": "#1A1F36", "border": "#2A3050",
-        "text": "#E8EAF6", "muted": "#9AA3BD", "side1": "#141831", "side2": "#0F1220",
-        "side-title": "#A5B4FC", "grid": "#262C48", "chart-font": "#C9CFE6",
+        "bg": "#0D1517", "bg2": "#111C1F", "card": "#162427", "border": "#243A3E",
+        "text": "#E6F2F1", "muted": "#8FA8AA", "side1": "#111C1F", "side2": "#0D1517",
+        "side-title": "#5EEAD4", "grid": "#213539", "chart-font": "#BFD6D5",
+        "accent": "#2DD4BF", "accent-soft": "#16393B",
     },
 }
 
@@ -504,8 +516,8 @@ def render_app_view(app_data, selected_app):
         ("High", int(priority_counts["HIGH"]), PRIORITY_COLORS["HIGH"]),
         ("Medium", int(priority_counts["MEDIUM"]), PRIORITY_COLORS["MEDIUM"]),
         ("Low", int(priority_counts["LOW"]), PRIORITY_COLORS["LOW"]),
-        ("Possible Rating–Text Mismatch", f"{mismatch_rate:.1f}%", "#8B5CF6"),
-        ("Low-Confidence Predictions", f"{low_conf_rate:.1f}%", "#0EA5C6"),
+        ("Possible Rating–Text Mismatch", f"{mismatch_rate:.1f}%", "#3B82F6"),
+        ("Low-Confidence Predictions", f"{low_conf_rate:.1f}%", "#64748B"),
     ]
 
     for col, (label, value, accent) in zip(st.columns(len(cards)), cards):
@@ -669,7 +681,7 @@ def render_app_view(app_data, selected_app):
             orientation="h",
             text="Reviews",
             color="Reviews",
-            color_continuous_scale=["#C7D2FE", "#6366F1", "#4338CA"],
+            color_continuous_scale=["#B9E6DF", "#2BA89A", "#0F766E"],
         )
         issue_chart.update_traces(
             textposition="outside",
