@@ -119,7 +119,7 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea {
 }
 
 .stApp {
-    background: linear-gradient(180deg, #F6F7FB 0%, #EEF1F9 100%);
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
 }
 
 .block-container {
@@ -179,7 +179,7 @@ header[data-testid="stHeader"] { background: transparent; }
 div[data-testid="stHeading"] h3 {
     font-weight: 700;
     letter-spacing: -0.01em;
-    color: #1F2544;
+    color: var(--text);
     border-left: 5px solid #4F46E5;
     padding-left: .7rem;
     margin-top: .2rem;
@@ -187,10 +187,10 @@ div[data-testid="stHeading"] h3 {
 
 /* ---------- KPI cards ---------- */
 .kpi {
-    background: #fff;
+    background: var(--card);
     border-radius: 16px;
     padding: 1rem 1.1rem 1.05rem 1.1rem;
-    border: 1px solid #E8EBF4;
+    border: 1px solid var(--border);
     border-top: 4px solid var(--accent);
     box-shadow: 0 4px 14px rgba(31, 37, 68, 0.06);
     transition: transform .18s ease, box-shadow .18s ease;
@@ -205,7 +205,7 @@ div[data-testid="stHeading"] h3 {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: .05em;
-    color: #6B7285;
+    color: var(--muted);
     min-height: 2.3em;
     line-height: 1.25;
 }
@@ -219,8 +219,8 @@ div[data-testid="stHeading"] h3 {
 
 /* ---------- Bordered containers (chart cards) ---------- */
 div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #fff;
-    border: 1px solid #E8EBF4 !important;
+    background: var(--card);
+    border: 1px solid var(--border) !important;
     border-radius: 16px !important;
     box-shadow: 0 4px 14px rgba(31, 37, 68, 0.05);
 }
@@ -228,10 +228,10 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 /* ---------- Tabs ---------- */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px;
-    background: #fff;
+    background: var(--card);
     padding: 6px;
     border-radius: 14px;
-    border: 1px solid #E8EBF4;
+    border: 1px solid var(--border);
     box-shadow: 0 2px 8px rgba(31, 37, 68, 0.04);
 }
 .stTabs [data-baseweb="tab"] {
@@ -239,7 +239,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     padding: 0 1.3rem;
     border-radius: 10px;
     font-weight: 600;
-    color: #5B6278;
+    color: var(--muted);
     background: transparent;
 }
 .stTabs [aria-selected="true"] {
@@ -252,18 +252,18 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 
 /* ---------- Sidebar ---------- */
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #FFFFFF 0%, #F1F3FC 100%);
-    border-right: 1px solid #E3E7F3;
+    background: linear-gradient(180deg, var(--side1) 0%, var(--side2) 100%);
+    border-right: 1px solid var(--border);
 }
 section[data-testid="stSidebar"] h2 {
     font-weight: 800;
-    color: #3730A3;
+    color: var(--side-title);
 }
 
 /* ---------- Expanders ---------- */
 div[data-testid="stExpander"] {
-    background: #fff;
-    border: 1px solid #E8EBF4;
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 14px;
     box-shadow: 0 3px 10px rgba(31, 37, 68, 0.05);
     overflow: hidden;
@@ -271,12 +271,12 @@ div[data-testid="stExpander"] {
 }
 div[data-testid="stExpander"] summary {
     font-weight: 600;
-    color: #1F2544;
+    color: var(--text);
 }
 
 /* ---------- Tables ---------- */
 div[data-testid="stDataFrame"] {
-    border: 1px solid #E8EBF4;
+    border: 1px solid var(--border);
     border-radius: 14px;
     overflow: hidden;
     box-shadow: 0 4px 14px rgba(31, 37, 68, 0.05);
@@ -291,7 +291,7 @@ div[data-testid="stAlert"] {
 .stButton > button, .stDownloadButton > button {
     border-radius: 10px;
     font-weight: 600;
-    border: 1px solid #D9DDF0;
+    border: 1px solid var(--border);
     padding: .5rem 1.1rem;
     transition: all .15s ease;
 }
@@ -303,13 +303,41 @@ div[data-testid="stAlert"] {
 }
 
 /* ---------- Captions & dividers ---------- */
-div[data-testid="stCaptionContainer"] { color: #6B7285; }
-hr { border-color: #E3E7F3 !important; margin: 1.6rem 0 !important; }
+div[data-testid="stCaptionContainer"] { color: var(--muted); }
+hr { border-color: var(--border) !important; margin: 1.6rem 0 !important; }
 </style>
 """
 
 
+PALETTES = {
+    "light": {
+        "bg": "#F6F7FB", "bg2": "#EEF1F9", "card": "#FFFFFF", "border": "#E8EBF4",
+        "text": "#1F2544", "muted": "#6B7285", "side1": "#FFFFFF", "side2": "#F1F3FC",
+        "side-title": "#3730A3", "grid": "#EDF0F8", "chart-font": "#394058",
+    },
+    "dark": {
+        "bg": "#0F1220", "bg2": "#141831", "card": "#1A1F36", "border": "#2A3050",
+        "text": "#E8EAF6", "muted": "#9AA3BD", "side1": "#141831", "side2": "#0F1220",
+        "side-title": "#A5B4FC", "grid": "#262C48", "chart-font": "#C9CFE6",
+    },
+}
+
+
+def current_mode():
+    """'dark' or 'light', following the theme chosen in Streamlit's Settings menu."""
+    try:
+        return "dark" if st.context.theme.type == "dark" else "light"
+    except Exception:
+        return "light"
+
+
+def palette():
+    return PALETTES[current_mode()]
+
+
 def inject_css():
+    variables = "".join(f"--{k}:{v};" for k, v in palette().items())
+    st.markdown(f"<style>:root{{{variables}}}</style>", unsafe_allow_html=True)
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
@@ -324,14 +352,18 @@ def kpi_card(label, value, accent):
 
 def style_fig(fig):
     """Shared look for every Plotly chart."""
+    pal = palette()
     fig.update_layout(
-        font=dict(family="Inter, sans-serif", size=13, color="#394058"),
+        font=dict(family="Inter, sans-serif", size=13, color=pal["chart-font"]),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        hoverlabel=dict(bgcolor="white", font_size=13, bordercolor="#E3E7F3"),
+        hoverlabel=dict(
+            bgcolor=pal["card"], font_size=13, font_color=pal["text"],
+            bordercolor=pal["border"],
+        ),
     )
-    fig.update_xaxes(gridcolor="#EDF0F8", zeroline=False, linecolor="#E3E7F3")
-    fig.update_yaxes(gridcolor="#EDF0F8", zeroline=False, linecolor="#E3E7F3")
+    fig.update_xaxes(gridcolor=pal["grid"], zeroline=False, linecolor=pal["border"])
+    fig.update_yaxes(gridcolor=pal["grid"], zeroline=False, linecolor=pal["border"])
     return fig
 
 
@@ -587,7 +619,7 @@ def render_app_view(app_data, selected_app):
                 color_discrete_map=SENTIMENT_COLORS,
             )
             fig_sentiment.update_traces(
-                marker=dict(line=dict(color="#FFFFFF", width=3)),
+                marker=dict(line=dict(color=palette()["card"], width=3)),
                 textinfo="percent",
                 textfont_size=14,
             )
