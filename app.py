@@ -20,17 +20,19 @@ DATA_FILE = Path(__file__).parent / "final_checklist_v6.csv"
 PRIORITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 
 PRIORITY_COLORS = {
-    "CRITICAL": "#D9534F",
-    "HIGH": "#E58A36",
-    "MEDIUM": "#D6B94C",
-    "LOW": "#479B78",
+    "CRITICAL": "#E5484D",
+    "HIGH": "#F5902E",
+    "MEDIUM": "#E9B824",
+    "LOW": "#2FA37A",
 }
 
 SENTIMENT_COLORS = {
-    "negative": "#D9534F",
-    "neutral": "#9AA0A6",
-    "positive": "#479B78",
+    "negative": "#E5484D",
+    "neutral": "#A3A9B8",
+    "positive": "#2FA37A",
 }
+
+ACCENT = "#4F46E5"
 
 REQUIRED_COLUMNS = [
     "app_name",
@@ -102,6 +104,235 @@ CATEGORY_NAMES = {
     "no_issue": "No Issue",
     "other": "Other",
 }
+
+
+# ==================================================
+# STYLING
+# ==================================================
+
+CUSTOM_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"], .stMarkdown, button, input, textarea {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background: linear-gradient(180deg, #F6F7FB 0%, #EEF1F9 100%);
+}
+
+.block-container {
+    padding-top: 1.6rem;
+    padding-bottom: 3rem;
+    max-width: 1400px;
+}
+
+/* Hide default Streamlit chrome */
+#MainMenu, footer { visibility: hidden; }
+header[data-testid="stHeader"] { background: transparent; }
+
+/* ---------- Hero ---------- */
+.hero {
+    background: linear-gradient(120deg, #4338CA 0%, #6366F1 45%, #8B5CF6 100%);
+    border-radius: 20px;
+    padding: 2rem 2.4rem;
+    margin-bottom: 1.4rem;
+    color: #fff;
+    box-shadow: 0 12px 30px rgba(79, 70, 229, 0.28);
+    position: relative;
+    overflow: hidden;
+}
+.hero::before, .hero::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.09);
+}
+.hero::before { width: 260px; height: 260px; right: -60px; top: -90px; }
+.hero::after  { width: 170px; height: 170px; right: 150px; bottom: -100px; }
+.hero h1 {
+    margin: 0 0 .45rem 0;
+    padding: 0;
+    font-size: 2.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #fff;
+}
+.hero p.lead {
+    margin: 0 0 .7rem 0;
+    font-size: 1.04rem;
+    color: rgba(255, 255, 255, 0.92);
+    max-width: 760px;
+}
+.hero span.tag {
+    display: inline-block;
+    padding: .28rem .85rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: .8rem;
+    font-weight: 500;
+    backdrop-filter: blur(4px);
+}
+
+/* ---------- Section headings ---------- */
+div[data-testid="stHeading"] h3 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #1F2544;
+    border-left: 5px solid #4F46E5;
+    padding-left: .7rem;
+    margin-top: .2rem;
+}
+
+/* ---------- KPI cards ---------- */
+.kpi {
+    background: #fff;
+    border-radius: 16px;
+    padding: 1rem 1.1rem 1.05rem 1.1rem;
+    border: 1px solid #E8EBF4;
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 4px 14px rgba(31, 37, 68, 0.06);
+    transition: transform .18s ease, box-shadow .18s ease;
+    height: 100%;
+}
+.kpi:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(31, 37, 68, 0.12);
+}
+.kpi-label {
+    font-size: .76rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: #6B7285;
+    min-height: 2.3em;
+    line-height: 1.25;
+}
+.kpi-value {
+    font-size: 1.95rem;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.2;
+    margin-top: .25rem;
+}
+
+/* ---------- Bordered containers (chart cards) ---------- */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #fff;
+    border: 1px solid #E8EBF4 !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 14px rgba(31, 37, 68, 0.05);
+}
+
+/* ---------- Tabs ---------- */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 6px;
+    background: #fff;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid #E8EBF4;
+    box-shadow: 0 2px 8px rgba(31, 37, 68, 0.04);
+}
+.stTabs [data-baseweb="tab"] {
+    height: 44px;
+    padding: 0 1.3rem;
+    border-radius: 10px;
+    font-weight: 600;
+    color: #5B6278;
+    background: transparent;
+}
+.stTabs [aria-selected="true"] {
+    background: linear-gradient(120deg, #4F46E5, #7C5CF0);
+    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+}
+.stTabs [data-baseweb="tab-highlight"],
+.stTabs [data-baseweb="tab-border"] { display: none; }
+
+/* ---------- Sidebar ---------- */
+section[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F1F3FC 100%);
+    border-right: 1px solid #E3E7F3;
+}
+section[data-testid="stSidebar"] h2 {
+    font-weight: 800;
+    color: #3730A3;
+}
+
+/* ---------- Expanders ---------- */
+div[data-testid="stExpander"] {
+    background: #fff;
+    border: 1px solid #E8EBF4;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(31, 37, 68, 0.05);
+    overflow: hidden;
+    margin-bottom: .6rem;
+}
+div[data-testid="stExpander"] summary {
+    font-weight: 600;
+    color: #1F2544;
+}
+
+/* ---------- Tables ---------- */
+div[data-testid="stDataFrame"] {
+    border: 1px solid #E8EBF4;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(31, 37, 68, 0.05);
+}
+
+/* ---------- Alerts ---------- */
+div[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+/* ---------- Buttons ---------- */
+.stButton > button, .stDownloadButton > button {
+    border-radius: 10px;
+    font-weight: 600;
+    border: 1px solid #D9DDF0;
+    padding: .5rem 1.1rem;
+    transition: all .15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+    border-color: #4F46E5;
+    color: #4F46E5;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.18);
+}
+
+/* ---------- Captions & dividers ---------- */
+div[data-testid="stCaptionContainer"] { color: #6B7285; }
+hr { border-color: #E3E7F3 !important; margin: 1.6rem 0 !important; }
+</style>
+"""
+
+
+def inject_css():
+    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def kpi_card(label, value, accent):
+    return (
+        f'<div class="kpi" style="--accent:{accent}">'
+        f'<div class="kpi-label">{label}</div>'
+        f'<div class="kpi-value">{value}</div>'
+        f"</div>"
+    )
+
+
+def style_fig(fig):
+    """Shared look for every Plotly chart."""
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif", size=13, color="#394058"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        hoverlabel=dict(bgcolor="white", font_size=13, bordercolor="#E3E7F3"),
+    )
+    fig.update_xaxes(gridcolor="#EDF0F8", zeroline=False, linecolor="#E3E7F3")
+    fig.update_yaxes(gridcolor="#EDF0F8", zeroline=False, linecolor="#E3E7F3")
+    return fig
 
 
 # ==================================================
@@ -236,18 +467,19 @@ def render_app_view(app_data, selected_app):
     low_conf_rate = low_conf_count / total_reviews * 100 if total_reviews else 0
 
     cards = [
-        ("Total Reviews", f"{total_reviews:,}"),
-        ("Critical", int(priority_counts["CRITICAL"])),
-        ("High", int(priority_counts["HIGH"])),
-        ("Medium", int(priority_counts["MEDIUM"])),
-        ("Low", int(priority_counts["LOW"])),
-        ("Possible Rating–Text Mismatch", f"{mismatch_rate:.1f}%"),
-        ("Low-Confidence Predictions", f"{low_conf_rate:.1f}%"),
+        ("Total Reviews", f"{total_reviews:,}", ACCENT),
+        ("Critical", int(priority_counts["CRITICAL"]), PRIORITY_COLORS["CRITICAL"]),
+        ("High", int(priority_counts["HIGH"]), PRIORITY_COLORS["HIGH"]),
+        ("Medium", int(priority_counts["MEDIUM"]), PRIORITY_COLORS["MEDIUM"]),
+        ("Low", int(priority_counts["LOW"]), PRIORITY_COLORS["LOW"]),
+        ("Possible Rating–Text Mismatch", f"{mismatch_rate:.1f}%", "#8B5CF6"),
+        ("Low-Confidence Predictions", f"{low_conf_rate:.1f}%", "#0EA5C6"),
     ]
 
-    for col, (label, value) in zip(st.columns(len(cards)), cards):
-        col.metric(label, value)
+    for col, (label, value, accent) in zip(st.columns(len(cards)), cards):
+        col.markdown(kpi_card(label, value, accent), unsafe_allow_html=True)
 
+    st.write("")
     st.caption(
         "Rating–text mismatch is a rule-based flag and may include false alarms, "
         "so treat it as a hint for manual checking. Low-confidence predictions "
@@ -302,52 +534,68 @@ def render_app_view(app_data, selected_app):
     left, right = st.columns(2)
 
     with left:
-        st.markdown("**Inspection Priority Distribution**")
+        with st.container(border=True):
+            st.markdown("**Inspection Priority Distribution**")
 
-        priority_chart = pd.DataFrame(
-            {
-                "Priority": PRIORITY_ORDER,
-                "Reviews": [int(priority_counts[p]) for p in PRIORITY_ORDER],
-            }
-        )
+            priority_chart = pd.DataFrame(
+                {
+                    "Priority": PRIORITY_ORDER,
+                    "Reviews": [int(priority_counts[p]) for p in PRIORITY_ORDER],
+                }
+            )
 
-        fig_priority = px.bar(
-            priority_chart,
-            x="Priority",
-            y="Reviews",
-            color="Priority",
-            color_discrete_map=PRIORITY_COLORS,
-            category_orders={"Priority": PRIORITY_ORDER},
-            text="Reviews",
-        )
-        fig_priority.update_layout(
-            showlegend=False,
-            xaxis_title="Priority Level",
-            yaxis_title="Number of Reviews",
-            margin=dict(t=25, b=20),
-        )
-        st.plotly_chart(fig_priority, width="stretch")
+            fig_priority = px.bar(
+                priority_chart,
+                x="Priority",
+                y="Reviews",
+                color="Priority",
+                color_discrete_map=PRIORITY_COLORS,
+                category_orders={"Priority": PRIORITY_ORDER},
+                text="Reviews",
+            )
+            fig_priority.update_traces(
+                textposition="outside",
+                marker_line_width=0,
+                cliponaxis=False,
+            )
+            fig_priority.update_layout(
+                showlegend=False,
+                xaxis_title="Priority Level",
+                yaxis_title="Number of Reviews",
+                margin=dict(t=25, b=20),
+                bargap=0.35,
+            )
+            st.plotly_chart(style_fig(fig_priority), width="stretch")
 
     with right:
-        st.markdown("**Sentiment Distribution**")
+        with st.container(border=True):
+            st.markdown("**Sentiment Distribution**")
 
-        sentiment_counts = (
-            app_data["predicted_sentiment"]
-            .value_counts()
-            .rename_axis("Sentiment")
-            .reset_index(name="Reviews")
-        )
+            sentiment_counts = (
+                app_data["predicted_sentiment"]
+                .value_counts()
+                .rename_axis("Sentiment")
+                .reset_index(name="Reviews")
+            )
 
-        fig_sentiment = px.pie(
-            sentiment_counts,
-            names="Sentiment",
-            values="Reviews",
-            hole=0.55,
-            color="Sentiment",
-            color_discrete_map=SENTIMENT_COLORS,
-        )
-        fig_sentiment.update_layout(margin=dict(t=25, b=20))
-        st.plotly_chart(fig_sentiment, width="stretch")
+            fig_sentiment = px.pie(
+                sentiment_counts,
+                names="Sentiment",
+                values="Reviews",
+                hole=0.6,
+                color="Sentiment",
+                color_discrete_map=SENTIMENT_COLORS,
+            )
+            fig_sentiment.update_traces(
+                marker=dict(line=dict(color="#FFFFFF", width=3)),
+                textinfo="percent",
+                textfont_size=14,
+            )
+            fig_sentiment.update_layout(
+                margin=dict(t=25, b=20),
+                legend=dict(orientation="h", yanchor="bottom", y=-0.12, x=0.2),
+            )
+            st.plotly_chart(style_fig(fig_sentiment), width="stretch")
 
     # ---------------- Issue analysis ----------------
     st.divider()
@@ -381,19 +629,29 @@ def render_app_view(app_data, selected_app):
 
     chart_data = issue_stats.sort_values("Reviews", ascending=False).head(10)
 
-    issue_chart = px.bar(
-        chart_data.sort_values("Reviews"),
-        x="Reviews",
-        y="Display Category",
-        orientation="h",
-        text="Reviews",
-    )
-    issue_chart.update_layout(
-        xaxis_title="Number of Reviews",
-        yaxis_title="",
-        margin=dict(t=20, b=20),
-    )
-    st.plotly_chart(issue_chart, width="stretch")
+    with st.container(border=True):
+        issue_chart = px.bar(
+            chart_data.sort_values("Reviews"),
+            x="Reviews",
+            y="Display Category",
+            orientation="h",
+            text="Reviews",
+            color="Reviews",
+            color_continuous_scale=["#C7D2FE", "#6366F1", "#4338CA"],
+        )
+        issue_chart.update_traces(
+            textposition="outside",
+            marker_line_width=0,
+            cliponaxis=False,
+        )
+        issue_chart.update_layout(
+            xaxis_title="Number of Reviews",
+            yaxis_title="",
+            margin=dict(t=20, b=20),
+            coloraxis_showscale=False,
+            bargap=0.3,
+        )
+        st.plotly_chart(style_fig(issue_chart), width="stretch")
 
     # ---------------- Suggestions ----------------
     st.divider()
@@ -453,25 +711,30 @@ def render_explorer(app_data, selected_app):
         "By default only Critical and High reviews are shown."
     )
 
-    col1, col2 = st.columns(2)
+    with st.container(border=True):
+        col1, col2 = st.columns(2)
 
-    with col1:
-        selected_priorities = st.multiselect(
-            "Priority", PRIORITY_ORDER, default=["CRITICAL", "HIGH"]
-        )
+        with col1:
+            selected_priorities = st.multiselect(
+                "Priority", PRIORITY_ORDER, default=["CRITICAL", "HIGH"]
+            )
 
-    with col2:
-        available_categories = sorted(app_data["display_issue_category"].unique())
-        selected_categories = st.multiselect("Issue Category", available_categories)
+        with col2:
+            available_categories = sorted(app_data["display_issue_category"].unique())
+            selected_categories = st.multiselect("Issue Category", available_categories)
 
-    search_text = st.text_input(
-        "Search review text", placeholder="Enter a word or phrase..."
-    )
+        col3, col4 = st.columns([2, 1])
 
-    reliable_filter = st.selectbox(
-        "Prediction reliability",
-        ["All predictions", "Reliable only", "Needs additional attention"],
-    )
+        with col3:
+            search_text = st.text_input(
+                "Search review text", placeholder="Enter a word or phrase..."
+            )
+
+        with col4:
+            reliable_filter = st.selectbox(
+                "Prediction reliability",
+                ["All predictions", "Reliable only", "Needs additional attention"],
+            )
 
     filtered = app_data[app_data["inspection_priority"].isin(selected_priorities)]
 
@@ -594,19 +857,31 @@ def render_comparison(data):
         },
     )
 
-    chart = px.bar(
-        comparison.sort_values("Critical + High (%)"),
-        x="Critical + High (%)",
-        y="Application",
-        orientation="h",
-        text=comparison.sort_values("Critical + High (%)")["Critical + High (%)"].round(1),
-    )
-    chart.update_layout(
-        xaxis_title="Share of Critical + High reviews (%)",
-        yaxis_title="",
-        margin=dict(t=20, b=20),
-    )
-    st.plotly_chart(chart, width="stretch")
+    st.write("")
+    with st.container(border=True):
+        sorted_comparison = comparison.sort_values("Critical + High (%)")
+        chart = px.bar(
+            sorted_comparison,
+            x="Critical + High (%)",
+            y="Application",
+            orientation="h",
+            text=sorted_comparison["Critical + High (%)"].round(1),
+            color="Critical + High (%)",
+            color_continuous_scale=["#FDE2C4", "#F5902E", "#E5484D"],
+        )
+        chart.update_traces(
+            textposition="outside",
+            marker_line_width=0,
+            cliponaxis=False,
+        )
+        chart.update_layout(
+            xaxis_title="Share of Critical + High reviews (%)",
+            yaxis_title="",
+            margin=dict(t=20, b=20),
+            coloraxis_showscale=False,
+            bargap=0.3,
+        )
+        st.plotly_chart(style_fig(chart), width="stretch")
 
 
 # ==================================================
@@ -643,18 +918,25 @@ def render_upload_section():
 # MAIN
 # ==================================================
 
+inject_css()
+
 try:
     data = get_data()
 except Exception as error:
     st.error(f"Unable to load dashboard data: {error}")
     st.stop()
 
-st.title("📊 Developer Inspection Dashboard")
 st.markdown(
-    "Understand user complaints, identify critical problems and prioritize "
-    "areas requiring developer attention."
+    """
+    <div class="hero">
+        <h1>📊 Developer Inspection Dashboard</h1>
+        <p class="lead">Understand user complaints, identify critical problems and
+        prioritize areas requiring developer attention.</p>
+        <span class="tag">Mobile application review analysis | Powered by the existing NLP pipeline</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
-st.caption("Mobile application review analysis | Powered by the existing NLP pipeline")
 
 st.sidebar.header("Application")
 app_names = sorted(data["app_name"].dropna().unique())
